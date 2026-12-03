@@ -45,6 +45,7 @@
     "Provided by: Ondics GmbH"
   ],
   "proxyAktiv": "ja",
+  "ort": "Berlin",
   "apiurls": [
     {
       "name": "spielplaetze",

@@ -3,7 +3,7 @@
   "app-entwickler-name": "ondics-gmbh",
   "name-in-url": "Spielplaetze",
   "name": "Spielplätze",
-  "app-version": "1.30.18",
+  "app-version": "1.31.0",
   "app-package-version": "2",
   "odas-app-icon": "assets/odas-app-icon.svg",
   "app-icon": "assets/odas-app-icon.svg",
@@ -291,6 +291,17 @@
         ]
       },
       "erforderlich": "ja"
+    },
+    "ort": {
+      "label": "Ort für die Adresssuche",
+      "category": "sonstiges",
+      "hilfe": "Stadt oder Gemeinde der Spielplätze. Wird an die Adresssuche angehängt, wenn die Daten keine Koordinaten enthalten.",
+      "default": "Berlin",
+      "format": {
+        "typ": "string",
+        "laenge": 120
+      },
+      "erforderlich": "nein"
     },
     "sprache": {
       "label": "Sprache der App",

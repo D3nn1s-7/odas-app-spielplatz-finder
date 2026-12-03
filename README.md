@@ -38,7 +38,7 @@ Spielplatz-Datensätze mit Geokoordinaten und optional variierenden Feldnamen. D
 
 | App-Feld       | Erwartete Inhalte | Unterstützte Feldnamen (Auszug)                      |
 | -------------- | ----------------- | ---------------------------------------------------- |
-| name           | Name/Adresse      | name, bezeichnung, adresse, strasse                  |
+| name           | Name/Adresse      | name, bezeichnung, spielplatz, adresse, strasse      |
 | ortsteil       | Ortsteil/Bezirk   | ortsteil, bezirk                                     |
 | plz            | Postleitzahl      | plz, postleitzahl                                    |
 | art            | Typ/Art           | art, spielplatzart, anlagenart                       |
@@ -48,6 +48,8 @@ Spielplatz-Datensätze mit Geokoordinaten und optional variierenden Feldnamen. D
 | tischtennis    | Tischtennis-Flag  | tischtennis, tischtennis_anzahl                      |
 | schliesszeiten | Zeiten            | schliesszeiten, öffnungszeiten                       |
 | lat/lon        | Geokoordinaten    | lat/lon, latitude/longitude, breitengrad/laengengrad |
+
+Ohne Koordinaten sucht die App die Adresse (Straße bzw. `lage`, PLZ, `ortsteil`) zusammen mit dem Feld `ort` bei OpenStreetMap; `bezirk` wird nur angezeigt. So lassen sich z. B. die Ettlinger Spielplatzliste (opendata.readi.de: `Spielplatz;Bezirk;Lage;Größe`) mit `ort: Ettlingen` darstellen.
 
 Hinweis: Boolesche Felder werden aktuell mit J als positiv ausgewertet.
 
@@ -105,6 +107,7 @@ Konfiguration wird bei lokaler Entwicklung aus [odas-config/config.json](odas-co
 | datenschutz  | Inhalt der Datenschutzseite (Markdown)     | ja      |
 | fusszeile    | Text in der Fußzeile                       | ja      |
 | sprache      | App-Sprache (de)                           | ja      |
+| ort          | Ort für die Adresssuche bei Daten ohne Koordinaten (Standard „Berlin“); bestimmt auch den Untertitel | nein |
 
 ---
 

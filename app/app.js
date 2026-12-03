@@ -367,6 +367,7 @@ function app(configdata = {}, enclosingHtmlDivElement) {
     // odas-app-realtimedataview).
     geocodeToken: 0,
     geocodePumpTimer: null, // wartender Start der nächsten Nominatim-Anfrage
+    ort: String(configdata.ort || "").trim() || "Berlin", // Ort für die Adresssuche
   };
   // F-51/F-70: Container -> Abbaufunktion dieser Instanz.
   // BG/SP-B1: Vorgänger-Instanz desselben Containers zuerst abräumen — sonst
@@ -402,7 +403,7 @@ function app(configdata = {}, enclosingHtmlDivElement) {
       <h2 class="mb-0">
         <span style="font-size:1.4rem;">🛝</span> ${escapeHtml(configdata.titel || "Spielplätze")}
       </h2>
-      <small class="text-muted">Steglitz-Zehlendorf · Berlin Open Data</small>
+      <small class="text-muted">${escapeHtml(spUntertitel(state.ort))}</small>
     </div>
     <div id="sp-datenstand-wrap-${spUid}"></div>
 
@@ -984,6 +985,66 @@ const VORBERECHNETE_KOORDINATEN = {
 };
 
 /* ------------------------------------------------------------------ */
+/*  Spielplatz-Zeile normalisieren (Berlin, Ettlingen u. a.)           */
+/* ------------------------------------------------------------------ */
+function normalisiereSpielplatz(row) {
+  const tischtennisCount = parseCoordinate(
+    row["tischtennis_anzahl"] || row["tischtennis"] || 0,
+  );
+
+  return {
+    id: row["id"] || "",
+    name:
+      row["name"] ||
+      row["bezeichnung"] ||
+      row["spielplatz"] ||
+      row["adresse"] ||
+      row["strasse"] ||
+      "",
+    ortsteil: row["ortsteil"] || row["bezirk"] || "",
+    plz: row["plz"] || row["postleitzahl"] || "",
+    strasse: row["strasse"] || row["adresse"] || row["lage"] || "",
+    // Nur echte Ortsteile gehen in die Adresssuche; „bezirk“ dient der Anzeige.
+    suchOrtsteil: row["ortsteil"] || "",
+    art: row["art"] || row["spielplatzart"] || row["anlagenart"] || "",
+    flaeche: row["groesse"] || row["flaeche"] || row["größe"] || "",
+    ballspielen: row["ballspielen"] || row["bolzen"] || "",
+    tischtennis: row["tischtennis"] || row["tischtennis_anzahl"] || "",
+    tischtennisCount: isNaN(tischtennisCount) ? 0 : tischtennisCount,
+    barrierefrei: row["behindertengerecht"] || row["barrierefrei"] || "",
+    schliesszeiten: row["schliesszeiten"] || row["öffnungszeiten"] || "",
+    lat: parseCoordinate(
+      row["lat"] ||
+        row["latitude"] ||
+        row["breitengrad"] ||
+        row["ykoord"] ||
+        row["koordy"] ||
+        "",
+    ),
+    lon: parseCoordinate(
+      row["lon"] ||
+        row["longitude"] ||
+        row["laengengrad"] ||
+        row["xkoord"] ||
+        row["koordx"] ||
+        "",
+    ),
+  };
+}
+
+// Suchtext für die Adresssuche (Nominatim): Straße, PLZ, Ortsteil + Ort.
+function spGeocodeQuery(sp, ort) {
+  const parts = [sp.strasse, sp.plz, sp.suchOrtsteil].filter(Boolean);
+  if (parts.length === 0) return "";
+  parts.push(ort);
+  return parts.join(", ");
+}
+
+function spUntertitel(ort) {
+  return ort === "Berlin" ? "Steglitz-Zehlendorf · Berlin Open Data" : `${ort} · Open Data`;
+}
+
+/* ------------------------------------------------------------------ */
 /*  App initialisieren (Karte + Tabelle + Filter)                      */
 /* ------------------------------------------------------------------ */
 function initApp(data, container, uid, state) {
@@ -992,47 +1053,7 @@ function initApp(data, container, uid, state) {
   if (spinner) spinner.style.display = "none";
 
   // Felder normalisieren
-  const normalized = data.map(function (row) {
-    const tischtennisCount = parseCoordinate(
-      row["tischtennis_anzahl"] || row["tischtennis"] || 0,
-    );
-
-    return {
-      id: row["id"] || "",
-      name:
-        row["name"] ||
-        row["bezeichnung"] ||
-        row["adresse"] ||
-        row["strasse"] ||
-        "",
-      ortsteil: row["ortsteil"] || row["bezirk"] || "",
-      plz: row["plz"] || row["postleitzahl"] || "",
-      strasse: row["strasse"] || row["adresse"] || "",
-      art: row["art"] || row["spielplatzart"] || row["anlagenart"] || "",
-      flaeche: row["groesse"] || row["flaeche"] || row["größe"] || "",
-      ballspielen: row["ballspielen"] || row["bolzen"] || "",
-      tischtennis: row["tischtennis"] || row["tischtennis_anzahl"] || "",
-      tischtennisCount: isNaN(tischtennisCount) ? 0 : tischtennisCount,
-      barrierefrei: row["behindertengerecht"] || row["barrierefrei"] || "",
-      schliesszeiten: row["schliesszeiten"] || row["öffnungszeiten"] || "",
-      lat: parseCoordinate(
-        row["lat"] ||
-          row["latitude"] ||
-          row["breitengrad"] ||
-          row["ykoord"] ||
-          row["koordy"] ||
-          "",
-      ),
-      lon: parseCoordinate(
-        row["lon"] ||
-          row["longitude"] ||
-          row["laengengrad"] ||
-          row["xkoord"] ||
-          row["koordx"] ||
-          "",
-      ),
-    };
-  });
+  const normalized = data.map(normalisiereSpielplatz);
 
   // Leaflet-Karte
   const map = L.map(container.querySelector(`#sp-map-${uid}`)).setView([52.43, 13.32], 12);
@@ -1178,10 +1199,7 @@ function initApp(data, container, uid, state) {
   }
 
   function geocodeQuery(sp) {
-    const parts = [sp.strasse, sp.plz, sp.ortsteil].filter(Boolean);
-    if (parts.length === 0) return "";
-    parts.push("Berlin");
-    return parts.join(", ");
+    return spGeocodeQuery(sp, state.ort);
   }
 
   function getCoords(sp) {
