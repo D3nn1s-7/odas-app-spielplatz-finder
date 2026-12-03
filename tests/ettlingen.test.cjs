@@ -28,3 +28,18 @@ test('Untertitel: Berlin wie bisher, sonst Ort', () => {
   assert.equal(app.spUntertitel('Berlin'), 'Steglitz-Zehlendorf · Berlin Open Data');
   assert.equal(app.spUntertitel('Ettlingen'), 'Ettlingen · Open Data');
 });
+
+test('Geocode-Schlüssel: Berlin unverändert, andere Orte mit Ort (kein geteilter Cache)', () => {
+  const sp = { strasse: 'Teltower Damm 1', plz: '14169', ortsteil: 'Zehlendorf' };
+  assert.equal(app.spGeocodeKey(sp, 'Berlin'), 'teltower damm 1|14169|zehlendorf');
+  const et = { strasse: 'Josef-Stöhrer-Weg', plz: '', ortsteil: 'Ettlingen West' };
+  assert.equal(app.spGeocodeKey(et, 'Ettlingen'), 'josef-stöhrer-weg|ettlingen west|ettlingen');
+  assert.notEqual(app.spGeocodeKey(et, 'Ettlingen'), app.spGeocodeKey(et, 'Berlin'));
+  assert.equal(app.spGeocodeKey({ strasse: '', plz: '', ortsteil: '' }, 'Ettlingen'), '');
+});
+
+test('Vorberechnete Berliner Koordinaten nur für Berlin', () => {
+  assert.deepEqual([...app.spVorberechneteKoordinaten('Am Erlenbusch SP', 'Berlin')], [52.464327, 13.302443]);
+  assert.equal(app.spVorberechneteKoordinaten('Am Erlenbusch SP', 'Ettlingen'), null);
+  assert.equal(app.spVorberechneteKoordinaten('Unbekannt', 'Berlin'), null);
+});

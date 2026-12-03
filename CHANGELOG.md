@@ -1,7 +1,7 @@
 # Changelog
 
 ## 1.31.0 - 2026-12-03
-- FEAT: Spielplatzlisten anderer Städte: Neues Feld `ort` („Ort für die Adresssuche“, Standard „Berlin“) ersetzt das fest eingebaute „Berlin“ in der Adresssuche und im Untertitel. Spalten `spielplatz` (Name) und `lage` (Straße) werden erkannt, `bezirk` wird nur angezeigt (z. B. Ettlinger Spielplatzliste). Bestehende Instanzen laufen unverändert.
+- FEAT: Spielplatzlisten anderer Städte: Neues Feld `ort` („Ort für die Adresssuche“, Standard „Berlin“) ersetzt das fest eingebaute „Berlin“ in der Adresssuche und im Untertitel. Spalten `spielplatz` (Name) und `lage` (Straße) werden erkannt, `bezirk` wird nur angezeigt (z. B. Ettlinger Spielplatzliste). Gefundene Adressen werden je Ort gespeichert; die vorberechneten Berliner Koordinaten gelten nur für `ort` „Berlin“. Bestehende Instanzen laufen unverändert.
 
 ## 1.30.18 - 2026-11-03
 - DOCS: Lizenztexte der mitgelieferten Bibliotheken ergänzt: `app/vendor/THIRD-PARTY-NOTICES.md` nennt Version, Herkunft und Lizenz je Bibliothek, liegt im Lieferpaket (`make zip`) und ist im README-Abschnitt „Lizenz“ verlinkt. Keine Änderung an App-Code oder Konfiguration.

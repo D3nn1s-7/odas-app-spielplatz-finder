@@ -1040,6 +1040,29 @@ function spGeocodeQuery(sp, ort) {
   return parts.join(", ");
 }
 
+// Schlüssel für den Geocode-Speicher (localStorage, für alle Instanzen gemeinsam).
+// Berlin wie bisher; andere Orte hängen den Ort an, damit Treffer verschiedener
+// Orte (oder ein Probelauf mit falschem Ort) sich nicht gegenseitig überdecken.
+function spGeocodeKey(sp, ort) {
+  const parts = [sp.strasse, sp.plz, sp.ortsteil]
+    .map(function (p) {
+      return String(p || "").trim();
+    })
+    .filter(Boolean);
+
+  if (parts.length === 0) return "";
+  if (ort !== "Berlin") parts.push(ort);
+  return parts.join("|").toLowerCase().replace(/\s+/g, " ");
+}
+
+// Die vorberechneten Koordinaten gelten nur für die Berliner Daten.
+function spVorberechneteKoordinaten(name, ort) {
+  if (ort !== "Berlin") return null;
+  return Object.prototype.hasOwnProperty.call(VORBERECHNETE_KOORDINATEN, name)
+    ? VORBERECHNETE_KOORDINATEN[name]
+    : null;
+}
+
 function spUntertitel(ort) {
   return ort === "Berlin" ? "Steglitz-Zehlendorf · Berlin Open Data" : `${ort} · Open Data`;
 }
@@ -1188,14 +1211,7 @@ function initApp(data, container, uid, state) {
   }
 
   function geocodeKey(sp) {
-    const parts = [sp.strasse, sp.plz, sp.ortsteil]
-      .map(function (p) {
-        return String(p || "").trim();
-      })
-      .filter(Boolean);
-
-    if (parts.length === 0) return "";
-    return parts.join("|").toLowerCase().replace(/\s+/g, " ");
+    return spGeocodeKey(sp, state.ort);
   }
 
   function geocodeQuery(sp) {
@@ -1204,9 +1220,8 @@ function initApp(data, container, uid, state) {
 
   function getCoords(sp) {
     if (hasCoords(sp)) return [sp.lat, sp.lon];
-    if (Object.prototype.hasOwnProperty.call(VORBERECHNETE_KOORDINATEN, sp.name)) {
-      return VORBERECHNETE_KOORDINATEN[sp.name];
-    }
+    const vorberechnet = spVorberechneteKoordinaten(sp.name, state.ort);
+    if (vorberechnet) return vorberechnet;
     const key = geocodeKey(sp);
     if (!key) return null;
     if (geocodeCache.has(key)) return geocodeCache.get(key);
