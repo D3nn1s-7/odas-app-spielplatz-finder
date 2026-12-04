@@ -1061,7 +1061,7 @@ function spGeocodeKey(sp, ort) {
 // „Bolzplatz im Wasen“ oder „Belchenstraße / Im Weilig“ findet Nominatim erst
 // gekürzt. Liefert "", wenn die Kürzung nichts ändert.
 function spGekuerzteLage(lage) {
-  const original = String(lage || "").trim();
+  const original = String(lage || "").trim().replace(/\s+/g, " ");
   const gekuerzt = original
     .split(/\s+\/\s+|\s+-\s+/)[0]
     .replace(/(^|\s)(bolzplatz|anlage|grünzug|im|an der)(?=\s|$)/gi, " ")
@@ -1081,6 +1081,13 @@ function spZweiteSuche(sp, ort) {
 // markiert den Versuch als erledigt, auch bei „nicht gefunden“ aus 1.31.0.
 function spZweitSchluessel(key) {
   return key ? key + "|gekuerzt" : "";
+}
+
+// Fehler (4xx, Parse, ausgeschöpfte Versuche): für diese Sitzung aufgeben, ohne
+// Speichern; auch keinen zweiten Versuch gegen einen fehlernden Dienst starten.
+function spGeocodeAufgeben(cache, key) {
+  cache.set(key, null);
+  if (!key.endsWith("|gekuerzt")) cache.set(spZweitSchluessel(key), null);
 }
 
 // Liefert {coords}, den nächsten Suchauftrag {key, query} oder null (fertig ohne Punkt).
@@ -1123,6 +1130,14 @@ function spStartansicht(ort) {
 
 function spOrtSchluessel(ort) {
   return "ort:" + String(ort || "").trim().toLowerCase();
+}
+
+// Gespeicherte Koordinaten des Orts für den Kartenstart; Berlin nie (der Speicher
+// ist für alle Instanzen gemeinsam, eine Instanz mit „berlin“ legt ort:berlin an).
+function spOrtAnsicht(ort, cache) {
+  if (ort === "Berlin") return null;
+  const coords = cache.get(spOrtSchluessel(ort));
+  return Array.isArray(coords) ? coords : null;
 }
 
 function spHatKoordinaten(sp) {
@@ -1402,7 +1417,7 @@ function initApp(data, container, uid, state) {
     const versuche = (geocodeFehlversuche.get(key) || 0) + 1;
     geocodeFehlversuche.set(key, versuche);
     if (error instanceof SyntaxError || (status >= 400 && status < 500) || versuche >= GEOCODE_MAX_VERSUCHE) {
-      geocodeCache.set(key, null);
+      spGeocodeAufgeben(geocodeCache, key);
       return false;
     }
     naechsterStartMs = Date.now() + GEOCODE_PAUSE_FEHLER_MS * versuche;
@@ -1542,10 +1557,10 @@ function initApp(data, container, uid, state) {
       try {
         map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16 });
       } catch (e) {}
-    } else if (bounds.length === 0 && !ortAngezeigt && Array.isArray(geocodeCache.get(spOrtSchluessel(state.ort)))) {
+    } else if (bounds.length === 0 && !ortAngezeigt && spOrtAnsicht(state.ort, geocodeCache)) {
       // Bis die Suche der Seite fertig ist, bleibt die Karte am Ort; danach
       // passt nachGeokodierungAnpassen den Ausschnitt einmal an alle Marker an.
-      map.setView(geocodeCache.get(spOrtSchluessel(state.ort)), 13);
+      map.setView(spOrtAnsicht(state.ort, geocodeCache), 13);
       ortAngezeigt = true;
       kartenausschnittAnpassen = false;
     }

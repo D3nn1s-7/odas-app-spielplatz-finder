@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.32.1 - 2026-12-04
+- FIX: Nach einem Fehler der Adresssuche (z. B. HTTP 403 oder dreimal 5xx) startet die App für diese Sitzung keinen zweiten Suchversuch mit gekürzter Lage mehr; eine Kürzung, die nur Leerzeichen ändert, löst keinen zweiten Versuch aus.
+- FIX: Der gespeicherte Kartenstart eines Orts wird für `ort` „Berlin“ nie verwendet; eine andere Instanz mit `ort` „berlin“ verändert die Berliner Karte nicht mehr.
+- DOCS: Methodik präzisiert: Der Kartenstart am Ort gilt für Orte außer Berlin, wenn Einträgen Koordinaten fehlen.
+
 ## 1.32.0 - 2026-12-04
 - FEAT: Spielplatzlisten anderer Städte (`ort` ungleich „Berlin“): Findet die Adresssuche eine Lage nicht, sucht die App einmal mit gekürzter Lage (Teil vor „ / “ bzw. „ - “, ohne „Bolzplatz“, „Anlage“, „Grünzug“, „im“, „an der“). Einen Ersatzpunkt setzt sie nicht. Die Karte startet am eingestellten Ort statt in Berlin. Ettlinger Liste: 49 statt 44 von 55 Spielplätzen mit Kartenpunkt (Messung 04.12.2026).
 - FEAT: Filter, Tabellenspalten und Popup-Zeilen für Art, Barrierefreiheit, Ballspielen und Tischtennis werden ausgeblendet, wenn die Liste dazu keine Angaben hat. Nach abgeschlossener Suche nennt die Zeile unter der Karte, wie viele Spielplätze der Seite keinen Kartenpunkt haben. Berliner Standardinstanz: Startansicht, Filter, Spalten und Marker unverändert.

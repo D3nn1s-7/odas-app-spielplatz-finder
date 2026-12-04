@@ -83,3 +83,29 @@ test('Ortssuche nur bei Orten außer Berlin und nur, wenn Einträgen Koordinaten
   assert.equal(app.spOrtSuchen('Ettlingen', [mit, null0]), true);
   assert.equal(app.spOrtSuchen('Berlin', [ohne]), false);
 });
+
+test('Kürzung, die nur Leerzeichen ändert, löst keinen zweiten Versuch aus (Review)', () => {
+  assert.equal(app.spGekuerzteLage('Hauptstraße  5'), '');
+  assert.equal(app.spGekuerzteLage(' Hardtweg '), '');
+  assert.equal(app.spGekuerzteLage('Bolzplatz  im Wasen'), 'Wasen');
+});
+
+test('Nach aufgegebenem Fehler kein zweiter Versuch in dieser Sitzung (Review)', () => {
+  const sp = app.normalisiereSpielplatz({ spielplatz: 'Dinosaurier', bezirk: 'Ettlingen West', lage: 'Anlage Odertalweg' });
+  const k1 = app.spGeocodeKey(sp, 'Ettlingen');
+  const cache = new Map();
+  app.spGeocodeAufgeben(cache, k1);
+  assert.equal(cache.get(k1), null);
+  assert.equal(app.spGeocodeAuftrag(sp, 'Ettlingen', cache), null);
+  const zweit = new Map([[k1, null]]);
+  app.spGeocodeAufgeben(zweit, k1 + '|gekuerzt');
+  assert.deepEqual([...zweit.keys()].sort(), [k1, k1 + '|gekuerzt'].sort());
+});
+
+test('Ortsansicht nur bei Orten außer Berlin (Review: Schlüssel ort:berlin)', () => {
+  const cache = new Map([['ort:berlin', [52.52, 13.4]], ['ort:ettlingen', [48.93, 8.41]]]);
+  assert.equal(app.spOrtAnsicht('Berlin', cache), null);
+  assert.deepEqual(plain(app.spOrtAnsicht('Ettlingen', cache)), [48.93, 8.41]);
+  assert.equal(app.spOrtAnsicht('Karlsruhe', cache), null);
+  assert.equal(app.spOrtAnsicht('Ettlingen', new Map([['ort:ettlingen', null]])), null);
+});
