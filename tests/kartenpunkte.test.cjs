@@ -50,3 +50,9 @@ test('Auftrag: Berlin ohne zweiten Versuch', () => {
   assert.equal(app.spGeocodeAuftrag(sp, 'Berlin', new Map([[k1, null]])), null);
   assert.equal(app.spGeocodeAuftrag({ strasse: '', plz: '', ortsteil: '' }, 'Berlin', new Map()), null);
 });
+
+test('Startansicht: Berlin wie bisher, sonst Deutschland bis der Ort gefunden ist', () => {
+  assert.deepEqual(plain(app.spStartansicht('Berlin')), { center: [52.43, 13.32], zoom: 12 });
+  assert.deepEqual(plain(app.spStartansicht('Ettlingen')), { center: [51.16, 10.45], zoom: 6 });
+  assert.equal(app.spOrtSchluessel(' Ettlingen '), 'ort:ettlingen');
+});

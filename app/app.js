@@ -1112,6 +1112,17 @@ function spUntertitel(ort) {
   return ort === "Berlin" ? "Steglitz-Zehlendorf · Berlin Open Data" : `${ort} · Open Data`;
 }
 
+// Berlin startet wie bisher; andere Orte zeigen Deutschland, bis der Ort gefunden ist.
+function spStartansicht(ort) {
+  return ort === "Berlin"
+    ? { center: [52.43, 13.32], zoom: 12 }
+    : { center: [51.16, 10.45], zoom: 6 };
+}
+
+function spOrtSchluessel(ort) {
+  return "ort:" + String(ort || "").trim().toLowerCase();
+}
+
 /* ------------------------------------------------------------------ */
 /*  App initialisieren (Karte + Tabelle + Filter)                      */
 /* ------------------------------------------------------------------ */
@@ -1124,7 +1135,8 @@ function initApp(data, container, uid, state) {
   const normalized = data.map(normalisiereSpielplatz);
 
   // Leaflet-Karte
-  const map = L.map(container.querySelector(`#sp-map-${uid}`)).setView([52.43, 13.32], 12);
+  const startansicht = spStartansicht(state.ort);
+  const map = L.map(container.querySelector(`#sp-map-${uid}`)).setView(startansicht.center, startansicht.zoom);
   // F-51/F-70: Referenz auf die Karte am Instanzzustand hinterlegen — die in
   // app() bereits registrierte Abbaufunktion entfernt sie ueber state.map,
   // sobald die Instanz disposed wird (Seitenwechsel oder Re-Init desselben
@@ -1152,6 +1164,7 @@ function initApp(data, container, uid, state) {
   // Kartenausschnitt nur nach Filter-/Seitenwechsel anpassen, nicht bei jeder
   // eintreffenden Geokodierung (sonst springt die Karte).
   let kartenausschnittAnpassen = true;
+  let ortAngezeigt = false;
 
   const pageSizeSelect = container.querySelector(`#sp-page-size-${uid}`);
   const pageInfo = container.querySelector(`#sp-page-info-${uid}`);
@@ -1493,6 +1506,12 @@ function initApp(data, container, uid, state) {
       try {
         map.fitBounds(bounds, { padding: [30, 30], maxZoom: 16 });
       } catch (e) {}
+    } else if (bounds.length === 0 && !ortAngezeigt && Array.isArray(geocodeCache.get(spOrtSchluessel(state.ort)))) {
+      // Bis die Suche der Seite fertig ist, bleibt die Karte am Ort; danach
+      // passt nachGeokodierungAnpassen den Ausschnitt einmal an alle Marker an.
+      map.setView(geocodeCache.get(spOrtSchluessel(state.ort)), 13);
+      ortAngezeigt = true;
+      kartenausschnittAnpassen = false;
     }
 
     mapStatus.textContent = spKartenStatusText(rows.length, markerCount, queuedGeocodes);
@@ -1579,6 +1598,7 @@ function initApp(data, container, uid, state) {
       seitenKeys.add(geocodeKey(sp));
       seitenKeys.add(spZweitSchluessel(geocodeKey(sp)));
     });
+    seitenKeys.add(spOrtSchluessel(state.ort));
     for (let i = geocodeWarteschlange.length - 1; i >= 0; i--) {
       if (!seitenKeys.has(geocodeWarteschlange[i].key)) {
         geocodeInFlight.delete(geocodeWarteschlange[i].key);
@@ -1644,6 +1664,12 @@ function initApp(data, container, uid, state) {
     kartenausschnittAnpassen = true;
     render();
   });
+
+  // Andere Orte: den Ort selbst als ersten Auftrag suchen (Kartenstart).
+  const ortKey = spOrtSchluessel(state.ort);
+  if (state.ort !== "Berlin" && !geocodeCache.has(ortKey)) {
+    reiheGeocodeEin(ortKey, state.ort);
+  }
 
   // --- Erstmalig rendern ---
   render();
