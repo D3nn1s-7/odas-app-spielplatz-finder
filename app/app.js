@@ -421,19 +421,19 @@ function app(configdata = {}, enclosingHtmlDivElement) {
               <option value="">Alle</option>
             </select>
           </div>
-          <div class="col-6 col-md-2">
+          <div class="col-6 col-md-2" data-sp-filter="art">
             <label class="form-label mb-1 small fw-semibold">Art</label>
             <select id="sp-art-${spUid}" class="form-select form-select-sm">
               <option value="">Alle</option>
             </select>
           </div>
-          <div class="col-6 col-md-2">
+          <div class="col-6 col-md-2" data-sp-filter="barrierefrei">
             <div class="form-check mt-3">
               <input class="form-check-input" type="checkbox" id="sp-barrierefrei-${spUid}">
               <label class="form-check-label small" for="sp-barrierefrei-${spUid}">♿ Barrierefrei</label>
             </div>
           </div>
-          <div class="col-6 col-md-2">
+          <div class="col-6 col-md-2" data-sp-filter="ballspielen">
             <div class="form-check mt-3">
               <input class="form-check-input" type="checkbox" id="sp-ballspielen-${spUid}">
               <label class="form-check-label small" for="sp-ballspielen-${spUid}">⚽ Ballspielen</label>
@@ -462,11 +462,11 @@ function app(configdata = {}, enclosingHtmlDivElement) {
           <tr>
             <th>Name / Adresse</th>
             <th>Ortsteil</th>
-            <th>Art</th>
+            <th data-sp-spalte="art">Art</th>
             <th>Fläche (m²)</th>
-            <th>⚽</th>
-            <th>🏓</th>
-            <th>♿</th>
+            <th data-sp-spalte="ballspielen">⚽</th>
+            <th data-sp-spalte="tischtennis">🏓</th>
+            <th data-sp-spalte="barrierefrei">♿</th>
           </tr>
         </thead>
         <tbody id="sp-tbody-${spUid}">
@@ -712,11 +712,13 @@ function waitForLeafletThenInit(data, container, uid, state) {
 }
 
 // Live-Befund 27.10.2026: Bei null Treffern meldete die Karte fehlende Koordinaten.
-function spKartenStatusText(zeilen, marker, wartend) {
+// ohnePunkt: Einträge der Seite ohne Kartenpunkt, nur nach abgeschlossener Suche > 0.
+function spKartenStatusText(zeilen, marker, wartend, ohnePunkt = 0) {
   if (zeilen === 0) return "Keine Spielplätze für diese Auswahl.";
   if (marker > 0) {
     return `${marker} Marker auf Karte` +
-      (wartend > 0 ? ` · ${wartend} Adresse(n) werden ermittelt …` : "");
+      (wartend > 0 ? ` · ${wartend} Adresse(n) werden ermittelt …` : "") +
+      (wartend === 0 && ohnePunkt > 0 ? ` · ${ohnePunkt} ohne Kartenpunkt` : "");
   }
   return wartend > 0
     ? `Noch keine Koordinaten vorhanden · ${wartend} Adresse(n) werden ermittelt …`
@@ -1123,6 +1125,23 @@ function spOrtSchluessel(ort) {
   return "ort:" + String(ort || "").trim().toLowerCase();
 }
 
+// true = kein Eintrag der Liste hat diese Angabe; Filter, Spalte und Popup-Zeile
+// werden dann ausgeblendet (z. B. Ettlinger Liste ohne Art und Ausstattung).
+function spLeereAngaben(spielplaetze) {
+  function fehlt(pruefe) {
+    return !spielplaetze.some(pruefe);
+  }
+  function hatWert(wert) {
+    return String(wert == null ? "" : wert).trim() !== "";
+  }
+  return {
+    art: fehlt(function (sp) { return hatWert(sp.art); }),
+    barrierefrei: fehlt(function (sp) { return hatWert(sp.barrierefrei); }),
+    ballspielen: fehlt(function (sp) { return hatWert(sp.ballspielen); }),
+    tischtennis: fehlt(function (sp) { return sp.tischtennisCount > 0 || hatWert(sp.tischtennis); }),
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /*  App initialisieren (Karte + Tabelle + Filter)                      */
 /* ------------------------------------------------------------------ */
@@ -1133,6 +1152,18 @@ function initApp(data, container, uid, state) {
 
   // Felder normalisieren
   const normalized = data.map(normalisiereSpielplatz);
+
+  // Angaben, die in der ganzen Liste fehlen, ausblenden (Filter und Spalten).
+  const leer = spLeereAngaben(normalized);
+  container.querySelectorAll("[data-sp-filter], [data-sp-spalte]").forEach(function (el) {
+    if (leer[el.dataset.spFilter || el.dataset.spSpalte]) el.classList.add("d-none");
+  });
+  function spalte(name) {
+    return leer[name] ? " d-none" : "";
+  }
+  const sichtbareSpalten = 7 - ["art", "ballspielen", "tischtennis", "barrierefrei"].filter(function (name) {
+    return leer[name];
+  }).length;
 
   // Leaflet-Karte
   const startansicht = spStartansicht(state.ort);
@@ -1453,9 +1484,7 @@ function initApp(data, container, uid, state) {
               .filter(Boolean)
               .map(escapeHtml)
               .join(" · ") +
-            "<br><em>" +
-            escapeHtml(sp.art) +
-            "</em><br>" +
+            (leer.art ? "<br>" : "<br><em>" + escapeHtml(sp.art) + "</em><br>") +
             (isTruthyValue(sp.barrierefrei) ? "♿ Barrierefrei " : "") +
             (isTruthyValue(sp.ballspielen) ? "⚽ Ballspielen " : "") +
             (sp.tischtennisCount > 0 || isTruthyValue(sp.tischtennis)
@@ -1514,7 +1543,9 @@ function initApp(data, container, uid, state) {
       kartenausschnittAnpassen = false;
     }
 
-    mapStatus.textContent = spKartenStatusText(rows.length, markerCount, queuedGeocodes);
+    const sucheFertig = geocodeWarteschlange.length === 0 && !geocodeLaeuft;
+    const ohnePunkt = sucheFertig ? rows.length - markerCount : 0;
+    mapStatus.textContent = spKartenStatusText(rows.length, markerCount, queuedGeocodes, ohnePunkt);
   }
 
   // Render-Funktion
@@ -1562,7 +1593,7 @@ function initApp(data, container, uid, state) {
     );
 
     if (paged.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted">
+      tbody.innerHTML = `<tr><td colspan="${sichtbareSpalten}" class="text-center text-muted">
         Keine Ergebnisse für diese Filter.</td></tr>`;
     } else {
       tbody.innerHTML = paged
@@ -1580,11 +1611,11 @@ function initApp(data, container, uid, state) {
             ${sp.schliesszeiten ? `<div class="small text-muted">🕐 ${escapeHtml(sp.schliesszeiten)}</div>` : ""}
           </td>
           <td>${escapeHtml(sp.ortsteil) || "–"}</td>
-          <td>${escapeHtml(sp.art) || "–"}</td>
+          <td${leer.art ? ' class="d-none"' : ""}>${escapeHtml(sp.art) || "–"}</td>
           <td class="text-end">${escapeHtml(sp.flaeche) || "–"}</td>
-          <td class="text-center">${badge(sp.ballspielen)}</td>
-          <td class="text-center">${tischtennisBadge}</td>
-          <td class="text-center">${badge(sp.barrierefrei)}</td>
+          <td class="text-center${spalte("ballspielen")}">${badge(sp.ballspielen)}</td>
+          <td class="text-center${spalte("tischtennis")}">${tischtennisBadge}</td>
+          <td class="text-center${spalte("barrierefrei")}">${badge(sp.barrierefrei)}</td>
         </tr>`;
         })
         .join("");

@@ -56,3 +56,20 @@ test('Startansicht: Berlin wie bisher, sonst Deutschland bis der Ort gefunden is
   assert.deepEqual(plain(app.spStartansicht('Ettlingen')), { center: [51.16, 10.45], zoom: 6 });
   assert.equal(app.spOrtSchluessel(' Ettlingen '), 'ort:ettlingen');
 });
+
+test('Leere Angaben: Ettlinger Liste blendet alle vier aus, Berliner Zeile keine', () => {
+  const [row] = app.parseCSV('Spielplatz;Bezirk;Lage;Größe\r\nBernhardiner;Ettlingen West;Josef-Stöhrer-Weg;1.266 m²\r\n');
+  const ettlingen = app.normalisiereSpielplatz(row);
+  assert.deepEqual(plain(app.spLeereAngaben([ettlingen])),
+    { art: true, barrierefrei: true, ballspielen: true, tischtennis: true });
+  const berlin = app.normalisiereSpielplatz({ name: 'A', art: 'Spielplatz', behindertengerecht: 'nein', ballspielen: 'ja', tischtennis_anzahl: '2' });
+  assert.deepEqual(plain(app.spLeereAngaben([ettlingen, berlin])),
+    { art: false, barrierefrei: false, ballspielen: false, tischtennis: false });
+});
+
+test('Statuszeile nennt fehlende Punkte erst nach der Suche', () => {
+  assert.equal(app.spKartenStatusText(50, 46, 0, 4), '46 Marker auf Karte · 4 ohne Kartenpunkt');
+  assert.equal(app.spKartenStatusText(50, 46, 3, 4), '46 Marker auf Karte · 3 Adresse(n) werden ermittelt …');
+  assert.equal(app.spKartenStatusText(5, 0, 0, 5), 'Für diese Auswahl konnten keine Koordinaten ermittelt werden.');
+  assert.equal(app.spKartenStatusText(3, 3, 0, 0), '3 Marker auf Karte');
+});
