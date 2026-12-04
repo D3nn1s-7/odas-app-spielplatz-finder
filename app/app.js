@@ -1055,6 +1055,51 @@ function spGeocodeKey(sp, ort) {
   return parts.join("|").toLowerCase().replace(/\s+/g, " ");
 }
 
+// Zweiter Suchversuch für Listen anderer Städte (z. B. Ettlingen): Lagen wie
+// „Bolzplatz im Wasen“ oder „Belchenstraße / Im Weilig“ findet Nominatim erst
+// gekürzt. Liefert "", wenn die Kürzung nichts ändert.
+function spGekuerzteLage(lage) {
+  const original = String(lage || "").trim();
+  const gekuerzt = original
+    .split(/\s+\/\s+|\s+-\s+/)[0]
+    .replace(/(^|\s)(bolzplatz|anlage|grünzug|im|an der)(?=\s|$)/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return gekuerzt && gekuerzt !== original ? gekuerzt : "";
+}
+
+function spZweiteSuche(sp, ort) {
+  if (ort === "Berlin") return "";
+  const gekuerzt = spGekuerzteLage(sp.strasse);
+  if (!gekuerzt) return "";
+  return spGeocodeQuery(Object.assign({}, sp, { strasse: gekuerzt }), ort);
+}
+
+// Eigener Speicherschlüssel für den zweiten Versuch; sein Eintrag (auch null)
+// markiert den Versuch als erledigt, auch bei „nicht gefunden“ aus 1.31.0.
+function spZweitSchluessel(key) {
+  return key ? key + "|gekuerzt" : "";
+}
+
+// Liefert {coords}, den nächsten Suchauftrag {key, query} oder null (fertig ohne Punkt).
+function spGeocodeAuftrag(sp, ort, cache) {
+  const key = spGeocodeKey(sp, ort);
+  if (!key) return null;
+  if (!cache.has(key)) {
+    const query = spGeocodeQuery(sp, ort);
+    return query ? { key: key, query: query } : null;
+  }
+  if (Array.isArray(cache.get(key))) return { coords: cache.get(key) };
+
+  const zweiteSuche = spZweiteSuche(sp, ort);
+  if (!zweiteSuche) return null;
+  const zweitKey = spZweitSchluessel(key);
+  if (cache.has(zweitKey)) {
+    return Array.isArray(cache.get(zweitKey)) ? { coords: cache.get(zweitKey) } : null;
+  }
+  return { key: zweitKey, query: zweiteSuche };
+}
+
 // Die vorberechneten Koordinaten gelten nur für die Berliner Daten.
 function spVorberechneteKoordinaten(name, ort) {
   if (ort !== "Berlin") return null;
@@ -1214,18 +1259,12 @@ function initApp(data, container, uid, state) {
     return spGeocodeKey(sp, state.ort);
   }
 
-  function geocodeQuery(sp) {
-    return spGeocodeQuery(sp, state.ort);
-  }
-
   function getCoords(sp) {
     if (hasCoords(sp)) return [sp.lat, sp.lon];
     const vorberechnet = spVorberechneteKoordinaten(sp.name, state.ort);
     if (vorberechnet) return vorberechnet;
-    const key = geocodeKey(sp);
-    if (!key) return null;
-    if (geocodeCache.has(key)) return geocodeCache.get(key);
-    return null;
+    const auftrag = spGeocodeAuftrag(sp, state.ort, geocodeCache);
+    return auftrag && auftrag.coords ? auftrag.coords : null;
   }
 
   function scheduleRender() {
@@ -1366,11 +1405,13 @@ function initApp(data, container, uid, state) {
   }
 
   function queueGeocode(sp) {
-    const key = geocodeKey(sp);
-    const query = geocodeQuery(sp);
-    if (!key || !query) return false;
-    if (geocodeCache.has(key) || geocodeInFlight.has(key)) return false;
+    const auftrag = spGeocodeAuftrag(sp, state.ort, geocodeCache);
+    if (!auftrag || auftrag.coords || geocodeInFlight.has(auftrag.key)) return false;
+    reiheGeocodeEin(auftrag.key, auftrag.query);
+    return true;
+  }
 
+  function reiheGeocodeEin(key, query) {
     geocodeInFlight.add(key);
     // F-70: Token der Instanz zum Zeitpunkt der Anfrage einfrieren. Er wird
     // bei Dispose erhoeht, sodass eine verspaetet zurueckkommende Anfrage
@@ -1378,7 +1419,6 @@ function initApp(data, container, uid, state) {
     // fuellt noch einen Render auf einer bereits entfernten Karte ausloest.
     geocodeWarteschlange.push({ key: key, query: query, token: state.geocodeToken });
     pumpeGeocodeWarteschlange();
-    return true;
   }
 
   function renderMap(rows) {
@@ -1534,7 +1574,11 @@ function initApp(data, container, uid, state) {
     highlightSelectedRow();
 
     // Nur Adressen der aktuellen Seite geokodieren; ältere Aufträge verwerfen.
-    const seitenKeys = new Set(paged.map(geocodeKey));
+    const seitenKeys = new Set();
+    paged.forEach(function (sp) {
+      seitenKeys.add(geocodeKey(sp));
+      seitenKeys.add(spZweitSchluessel(geocodeKey(sp)));
+    });
     for (let i = geocodeWarteschlange.length - 1; i >= 0; i--) {
       if (!seitenKeys.has(geocodeWarteschlange[i].key)) {
         geocodeInFlight.delete(geocodeWarteschlange[i].key);
