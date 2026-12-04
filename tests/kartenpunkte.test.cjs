@@ -73,3 +73,13 @@ test('Statuszeile nennt fehlende Punkte erst nach der Suche', () => {
   assert.equal(app.spKartenStatusText(5, 0, 0, 5), 'Für diese Auswahl konnten keine Koordinaten ermittelt werden.');
   assert.equal(app.spKartenStatusText(3, 3, 0, 0), '3 Marker auf Karte');
 });
+
+test('Ortssuche nur bei Orten außer Berlin und nur, wenn Einträgen Koordinaten fehlen (Review)', () => {
+  const ohne = app.normalisiereSpielplatz({ spielplatz: 'Bernhardiner', bezirk: 'Ettlingen West', lage: 'Josef-Stöhrer-Weg' });
+  const mit = app.normalisiereSpielplatz({ spielplatz: 'Ente', lage: 'Entenseeanlage', lat: '48.95', lon: '8.38' });
+  const null0 = app.normalisiereSpielplatz({ spielplatz: 'X', lage: 'Y', lat: '0', lon: '0' });
+  assert.equal(app.spOrtSuchen('Ettlingen', [mit, ohne]), true);
+  assert.equal(app.spOrtSuchen('Ettlingen', [mit]), false);
+  assert.equal(app.spOrtSuchen('Ettlingen', [mit, null0]), true);
+  assert.equal(app.spOrtSuchen('Berlin', [ohne]), false);
+});

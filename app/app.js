@@ -1125,6 +1125,18 @@ function spOrtSchluessel(ort) {
   return "ort:" + String(ort || "").trim().toLowerCase();
 }
 
+function spHatKoordinaten(sp) {
+  return Number.isFinite(sp.lat) && Number.isFinite(sp.lon) && sp.lat !== 0 && sp.lon !== 0;
+}
+
+// Den Ort nur suchen, wenn danach auch Adressen gesucht werden (Datenschutztext:
+// „Abruf nur bei fehlenden Koordinaten“).
+function spOrtSuchen(ort, spielplaetze) {
+  return ort !== "Berlin" && spielplaetze.some(function (sp) {
+    return !spHatKoordinaten(sp);
+  });
+}
+
 // true = kein Eintrag der Liste hat diese Angabe; Filter, Spalte und Popup-Zeile
 // werden dann ausgeblendet (z. B. Ettlinger Liste ohne Art und Ausstattung).
 function spLeereAngaben(spielplaetze) {
@@ -1240,12 +1252,7 @@ function initApp(data, container, uid, state) {
   }
 
   function hasCoords(sp) {
-    return (
-      Number.isFinite(sp.lat) &&
-      Number.isFinite(sp.lon) &&
-      sp.lat !== 0 &&
-      sp.lon !== 0
-    );
+    return spHatKoordinaten(sp);
   }
 
   function getRowKey(sp) {
@@ -1698,7 +1705,7 @@ function initApp(data, container, uid, state) {
 
   // Andere Orte: den Ort selbst als ersten Auftrag suchen (Kartenstart).
   const ortKey = spOrtSchluessel(state.ort);
-  if (state.ort !== "Berlin" && !geocodeCache.has(ortKey)) {
+  if (spOrtSuchen(state.ort, normalized) && !geocodeCache.has(ortKey)) {
     reiheGeocodeEin(ortKey, state.ort);
   }
 
