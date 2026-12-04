@@ -19,6 +19,8 @@ Single Page Application mit Logo, Menü, Impressum/Datenschutz/Kontakt-Seiten un
 - Zusatzfilter für Barrierefreiheit und Ballspielen
 - Ergebniszähler und Marker-Popups mit Kerndaten
 - Klick auf eine Tabellenzeile fokussiert den Spielplatz auf der Karte (fehlende Koordinaten werden per Adresssuche ergänzt)
+- Bei Orten außer Berlin: Kartenstart am Ort und zweiter Suchversuch mit gekürzter Lage
+- Filter und Spalten ohne Angaben in der Liste werden ausgeblendet; die Kartenzeile nennt Spielplätze ohne Kartenpunkt
 
 ---
 
@@ -157,7 +159,7 @@ ausgeliefert.
 Beim Aufruf dieser App werden folgende externe Server kontaktiert:
 
 - `tile.openstreetmap.org` — Kartenkacheln (OpenStreetMap)
-- `nominatim.openstreetmap.org` — Adress-Suche (Nominatim); übertragen: Adressbestandteile der Spielplätze ohne Koordinaten, IP-Adresse, User-Agent; Abruf nur bei fehlenden Koordinaten
+- `nominatim.openstreetmap.org` — Adress-Suche (Nominatim); übertragen: Adressbestandteile der Spielplätze ohne Koordinaten (bei Orten außer Berlin auch die gekürzte Lage und einmal der Ortsname für den Kartenstart), IP-Adresse, User-Agent; Abruf nur bei fehlenden Koordinaten
 
 Diese Anbieter bleiben auch im Standalone-Betrieb extern; ein vollständig autarker Betrieb ohne Internetzugang ist derzeit nicht möglich. Alle Programmbibliotheken werden lokal aus `app/vendor/` ausgeliefert und nicht mehr extern geladen.
 
