@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.32.2 - 2026-12-08
+- DOCS: Die Datenquelle heißt in den Paketdaten „Statische Datei – Spielplätze“ statt „Statische Datei – Spielplätze (Berlin)“. Der Store zeigt diese Beschriftung auf „Über diese App“ als Link zur Datenquelle, auch bei Instanzen mit anderer Stadt. Keine Änderung an App-Code oder Standardquelle.
+
 ## 1.32.1 - 2026-12-04
 - FIX: Nach einem Fehler der Adresssuche (z. B. HTTP 403 oder dreimal 5xx) startet die App für diese Sitzung keinen zweiten Suchversuch mit gekürzter Lage mehr; eine Kürzung, die nur Leerzeichen ändert, löst keinen zweiten Versuch aus.
 - FIX: Der gespeicherte Kartenstart eines Orts wird für `ort` „Berlin“ nie verwendet; eine andere Instanz mit `ort` „berlin“ verändert die Berliner Karte nicht mehr.
